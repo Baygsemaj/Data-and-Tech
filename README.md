@@ -1,6 +1,6 @@
 # Data and Tech
 
-Heavy, from-scratch portfolio projects by **Prince-James Emenonye** — systems and
+portfolio projects by **Prince-James Emenonye** — systems and
 ML built to production semantics (correctness invariants, failure handling,
 evaluation), not notebook demos. All data is synthetic; no coursework.
 
