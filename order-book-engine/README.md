@@ -1,24 +1,20 @@
-# Order Book Matching Engine
+# Order book matching engine
 
-Price–time priority matching engine in pure Python.
+A matching engine in pure Python. Buy and sell orders wait in the book,
+best price first, and within a price, whoever came first. Limit and market
+orders, partial fills, cancels by id.
 
-**Features:** limit & market orders, partial fills, FIFO within a price level,
-cancellation by id, integer-tick prices (no float errors), depth snapshots,
-spread/mid/VWAP/book-imbalance analytics, and `check_invariants()` asserting
-no crossed book, positive resting quantities and FIFO ordering.
+Two choices I would defend: prices are integer ticks, so there are no float
+rounding surprises, and there is a `check_invariants()` that asserts the
+book is never crossed and quantities stay positive. If matching breaks, I
+want it to break loudly.
 
-**Design:** `price -> deque[Order]` levels plus a bisect-maintained sorted
-price list per side; resting orders indexed by id for O(level) cancel.
-Matching walks the opposite book best-price-first, so an aggressor always
-gets the best available price and earlier orders at a level fill first.
+I fed it 20,000 generated orders. It produced 18,747 trades and ran at
+roughly 49k orders a second on my machine. That speed is fine for learning
+and nowhere near a real exchange, which would be C++ or Rust. The point
+here was getting the matching rules right.
 
-**Verified (synthetic flow, seed 7):** 20,000 orders → 18,747 trades,
-volume 239,387, ~0.41s (~49k orders/sec on the build machine), final spread
-2 ticks, VWAP 10118.37 ticks, top-5 imbalance −0.146. Invariants pass.
+What it does not have: iceberg or stop orders, persistence, networking.
+One thread only.
 
-**Limitations:** single-threaded, no iceberg/stop orders, no persistence or
-networking; throughput is Python-bound (a production engine would be C++/Rust
-with lock-free queues). The point is matching correctness and microstructure
-analytics, which the tests pin down.
-
-Run: `python3 engine.py` · Tests: `python3 -m unittest -q`
+Run `python3 engine.py`. Tests: `python3 -m unittest -q`.

@@ -1,24 +1,26 @@
-# Gradient Boosting Platform
+# Gradient boosting platform
 
-GBDT classifier built from scratch (NumPy only) plus the platform pieces
-around a model: validation, calibration, drift monitoring, registry.
+I wrote gradient boosting myself in NumPy: exact split search over every
+threshold, row and column subsampling, shrinkage, and early stopping when
+the validation loss stops improving. It kept 355 of 400 trees.
 
-**Model:** logistic-loss gradient boosting; exact split search over all
-thresholds using prefix sums (O(n log n) per feature), row/column subsampling,
-shrinkage, early stopping on validation logloss (355 of 400 trees kept).
-**Calibration:** Platt scaling fit by Newton iterations on held-out data.
-**Drift:** Population Stability Index per feature.
-**Registry:** JSON serialisation of all trees with a SHA-256 content hash;
-loading a tampered file raises.
+Then the parts around the model, because a model file on its own is not
+much use:
 
-**Verified (synthetic credit data, 12,000 rows, interaction in the DGP):**
-test AUC **0.731**, logloss **0.606** vs 0.692 base-rate; Platt calibration
-0.605. PSI on utilisation: **0.008** same-distribution (stable) vs **0.956**
-under a shifted population (drift alarm, threshold 0.25).
+- Calibration with Platt scaling on held-out data, so the probabilities
+  mean something.
+- A drift check using Population Stability Index per feature. Same
+  distribution scored 0.008, a shifted population scored 0.956. The usual
+  alarm level is 0.25, so the gap is not subtle.
+- Saving the model as JSON with a hash, so a changed file fails to load
+  instead of predicting quietly wrong.
 
-**Limitations:** exact greedy splits (no histogram binning like LightGBM),
-no categorical handling, no missing-value routing, leaf values are gradient
-means with shrinkage rather than full Newton leaf weights. Synthetic DGP —
-metrics validate the implementation, not real credit performance.
+On 12,000 generated credit rows, test AUC was 0.731 and logloss 0.606
+against a 0.692 base rate. I generated the data with an interaction in it,
+so those numbers say the implementation works. They say nothing about real
+borrowers.
 
-Run: `python3 gbdt.py` · Tests: `python3 -m unittest -q`
+What is missing compared to LightGBM: histogram binning, categorical
+features, missing-value routing. Exact splits are slower and I know it.
+
+Run: `python3 gbdt.py`. Tests: `python3 -m unittest -q`.

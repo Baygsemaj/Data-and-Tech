@@ -1,28 +1,26 @@
-# Streaming Data Platform (event-time processor)
+# Streaming data platform
 
-A miniature Flink/Kafka-Streams-style processor with production semantics:
+My attempt at the problems stream processors exist to solve. Events arrive
+out of order, some arrive twice, some arrive too late to count.
 
-- **Exactly-once:** every `event_id` applied at most once — across duplicates,
-  replay after a crash, and checkpoint/restore.
-- **Watermarks:** `max event time − allowed lateness`; tumbling 60s windows
-  finalise when the watermark passes their end.
-- **Late data:** arrivals for finalised windows go to a dead-letter queue with
-  the watermark recorded, never silently dropped or double-counted.
-- **Checkpoint/restore:** full state (seen ids, windows, DLQ, stats) to JSON.
-- **Validation:** malformed events are DLQ'd with a reason.
+How I handled each one:
 
-**Verified (synthetic stream):** 55,500 delivered events (50,000 main body with
-out-of-order jitter + 2,500 duplicates + 1,000 deliberately late, then a
-mid-stream checkpoint/restore and a 1,000-event replay):
-49,947 applied, 3,500 duplicates rejected, 1,053 late → DLQ
-(1,000 deliberate + 53 jittered past the watermark), 2,085 windows,
-2,080 finalised. Replay after restore changed no window aggregate (tested).
+- Duplicates: every event has an id, and an id is only applied once, even
+  after a restart or a replay.
+- Late events: a watermark tracks how far event time has moved. Windows
+  are 60 seconds, and once the watermark passes the end of a window, that
+  window is final. Anything later goes to a dead-letter list with the
+  reason, not into the totals and not silently dropped.
+- Crashes: state saves to JSON and restores, and replaying old events
+  after a restore changes nothing. I tested that specifically.
 
-**Trade-off made explicit:** allowed lateness is the completeness/latency
-dial — the 53 jittered-late events are the cost of finalising windows at 30s
-lateness; raising it recovers them but delays final results.
+The run: 55,500 events delivered, 49,947 applied, 3,500 duplicates
+rejected, 1,053 sent to the dead-letter list. Of those, 53 were only
+slightly late. That is the trade-off with the lateness setting. Wait
+longer and you catch them, but every result comes later. There is no
+setting that gives you both.
 
-**Limitations:** in-memory state, single partition, no schema registry or
-backpressure; exactly-once here is dedup-based, not transactional sinks.
+Limits: everything is in memory, one partition, no backpressure. It is a
+model of the ideas, not a replacement for Kafka or Flink.
 
-Run: `python3 processor.py` · Tests: `python3 -m unittest -q`
+`python3 processor.py` to run, `python3 -m unittest -q` for tests.
